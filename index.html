@@ -1,0 +1,2135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#0a1628">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HuertoAscoy">
+<title>HuertoAscoy</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Firebase -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+  import { getDatabase, ref, set, get, push, onValue, update, remove, serverTimestamp, onChildAdded } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBrjX55vfO295mzXnBWaMrT0L_j4a9VZek",
+    authDomain: "huertoascoy.firebaseapp.com",
+    databaseURL: "https://huertoascoy-default-rtdb.firebaseio.com",
+    projectId: "huertoascoy",
+    storageBucket: "huertoascoy.firebasestorage.app",
+    messagingSenderId: "1014287375289",
+    appId: "1:1014287375289:web:e8037532cec7856ea6f468"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getDatabase(app);
+
+  window._fb = { auth, db, ref, set, get, push, onValue, update, remove, serverTimestamp, onChildAdded,
+    createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged };
+
+  // Weather API
+  const WEATHER_KEY = 'bd5e378503939ddaee76f12ad7a97608'; // free key
+  const CITY = 'Cieza,ES';
+
+  async function fetchWeather() {
+    try {
+      const r = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${CITY}&appid=${WEATHER_KEY}&units=metric&lang=es`);
+      const d = await r.json();
+      window._weather = d;
+      updateWeatherUI(d);
+    } catch(e) {
+      // fallback demo data
+      window._weather = { main:{temp:28,humidity:45,feels_like:31}, wind:{speed:12}, weather:[{main:'Clear',description:'cielo despejado'}], name:'Cieza' };
+      updateWeatherUI(window._weather);
+    }
+  }
+
+  function updateWeatherUI(d) {
+    const cond = d.weather[0].main.toLowerCase();
+    let icon = '☀️', tip = '';
+    if(cond.includes('rain') || cond.includes('drizzle')) { icon = '🌧️'; tip = 'Hoy puede llover, reduce el riego'; }
+    else if(cond.includes('cloud')) { icon = '⛅'; tip = 'Día nublado, riego normal'; }
+    else { icon = '☀️'; }
+    if(d.main.temp > 30) tip = '🔥 Hace calor, revisa el riego urgente';
+
+    const now = new Date();
+    const dateStr = now.toLocaleDateString('es-ES', {weekday:'long',day:'numeric',month:'long'});
+
+    document.querySelectorAll('.wx-icon').forEach(el => el.textContent = icon);
+    document.querySelectorAll('.wx-temp').forEach(el => el.textContent = Math.round(d.main.temp) + '°C');
+    document.querySelectorAll('.wx-desc').forEach(el => el.textContent = d.weather[0].description);
+    document.querySelectorAll('.wx-hum').forEach(el => el.textContent = d.main.humidity + '%');
+    document.querySelectorAll('.wx-wind').forEach(el => el.textContent = Math.round(d.wind.speed) + ' km/h');
+    document.querySelectorAll('.wx-feels').forEach(el => el.textContent = Math.round(d.main.feels_like) + '°C');
+    document.querySelectorAll('.wx-date').forEach(el => el.textContent = dateStr);
+    document.querySelectorAll('.wx-tip').forEach(el => { el.textContent = tip; el.style.display = tip ? 'block' : 'none'; });
+  }
+
+  window.fetchWeather = fetchWeather;
+  window.updateWeatherUI = updateWeatherUI;
+</script>
+
+<style>
+:root {
+  --bg: #060d1a;
+  --bg2: #0a1628;
+  --bg3: #0f2040;
+  --teal: #00d4d4;
+  --teal2: #00a8a8;
+  --green: #39ff8f;
+  --green2: #00e66a;
+  --green3: #1a8a4a;
+  --accent: #00ffd5;
+  --text: #e8f4f0;
+  --text2: #8ab8b0;
+  --glass: rgba(0,212,212,0.07);
+  --glass2: rgba(57,255,143,0.07);
+  --border: rgba(0,212,212,0.2);
+  --border2: rgba(57,255,143,0.25);
+  --glow: 0 0 20px rgba(0,212,212,0.3);
+  --glow2: 0 0 20px rgba(57,255,143,0.3);
+  --font: 'Exo 2', sans-serif;
+  --font2: 'Rajdhani', sans-serif;
+  --nav-h: 65px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ANIMATED BG */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 10%, rgba(0,212,212,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 30% at 80% 80%, rgba(57,255,143,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 30% 50% at 50% 50%, rgba(0,168,168,0.04) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+  animation: bgShift 8s ease-in-out infinite alternate;
+}
+
+@keyframes bgShift {
+  from { opacity: 0.8; }
+  to { opacity: 1.2; }
+}
+
+/* GRID TEXTURE */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,212,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,212,0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.page { display: none; position: relative; z-index: 1; }
+.page.active { display: block; }
+
+/* ========= AUTH ========= */
+#auth-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.auth-logo {
+  width: 120px;
+  height: 120px;
+  border-radius: 28px;
+  margin-bottom: 16px;
+  box-shadow: 0 0 40px rgba(0,212,212,0.4);
+  animation: logoPulse 3s ease-in-out infinite;
+}
+
+@keyframes logoPulse {
+  0%,100% { box-shadow: 0 0 40px rgba(0,212,212,0.4); }
+  50% { box-shadow: 0 0 60px rgba(57,255,143,0.5), 0 0 100px rgba(0,212,212,0.3); }
+}
+
+.auth-title {
+  font-family: var(--font2);
+  font-size: 2.2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 3px;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.auth-sub { color: var(--text2); font-size: 0.85rem; letter-spacing: 2px; text-align: center; margin-bottom: 32px; }
+
+.auth-card {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 32px 28px;
+  width: 100%;
+  max-width: 400px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+
+.auth-tabs {
+  display: flex;
+  background: rgba(0,0,0,0.3);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 28px;
+  gap: 4px;
+}
+
+.auth-tab {
+  flex: 1;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--font2);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 1px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.auth-tab.active {
+  background: linear-gradient(135deg, var(--teal2), var(--green3));
+  color: white;
+  box-shadow: 0 4px 12px rgba(0,212,212,0.3);
+}
+
+.form-group { margin-bottom: 18px; }
+
+.form-label {
+  display: block;
+  font-size: 0.75rem;
+  letter-spacing: 2px;
+  color: var(--teal);
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.form-input {
+  width: 100%;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px 16px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.95rem;
+  outline: none;
+  transition: all 0.3s;
+}
+
+.form-input:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(0,212,212,0.1);
+  background: rgba(0,212,212,0.05);
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  border: none;
+  border-radius: 12px;
+  color: var(--bg);
+  font-family: var(--font2);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, transparent, rgba(255,255,255,0.15), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.5s;
+}
+
+.btn-primary:hover::before { transform: translateX(100%); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,212,212,0.4); }
+.btn-primary:active { transform: translateY(0); }
+
+.error-msg {
+  background: rgba(255,50,50,0.15);
+  border: 1px solid rgba(255,50,50,0.4);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.85rem;
+  color: #ff7777;
+  margin-top: 12px;
+  display: none;
+}
+
+/* ========= TOP NAV ========= */
+#app-screen { display: none; flex-direction: column; min-height: 100vh; }
+#app-screen.active { display: flex; }
+
+.top-nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--nav-h);
+  background: rgba(6,13,26,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  z-index: 100;
+  gap: 12px;
+}
+
+.nav-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  box-shadow: 0 0 12px rgba(0,212,212,0.4);
+}
+
+.nav-brand {
+  font-family: var(--font2);
+  font-size: 1.3rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: 2px;
+  flex: 1;
+}
+
+.nav-user {
+  font-size: 0.78rem;
+  color: var(--text2);
+  letter-spacing: 1px;
+}
+
+.nav-actions { display: flex; gap: 10px; align-items: center; }
+
+.nav-btn {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--teal);
+  padding: 7px 12px;
+  font-family: var(--font2);
+  font-size: 0.78rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.nav-btn:hover { background: rgba(0,212,212,0.15); }
+
+.notif-dot {
+  width: 8px; height: 8px;
+  background: var(--green);
+  border-radius: 50%;
+  position: absolute;
+  top: -2px; right: -2px;
+  animation: blink 1.5s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* ========= BOTTOM NAV ========= */
+.bottom-nav {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  height: var(--nav-h);
+  background: rgba(6,13,26,0.92);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 100;
+  padding: 0 10px;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+  border: none;
+  background: transparent;
+  flex: 1;
+}
+
+.nav-item .icon { font-size: 1.3rem; transition: all 0.3s; }
+.nav-item .label { font-size: 0.62rem; letter-spacing: 1px; color: var(--text2); font-family: var(--font2); font-weight: 600; transition: all 0.3s; }
+
+.nav-item.active .icon { filter: drop-shadow(0 0 6px var(--teal)); transform: translateY(-2px); }
+.nav-item.active .label { color: var(--teal); }
+.nav-item.active::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  width: 30px; height: 2px;
+  background: linear-gradient(90deg, var(--teal), var(--green));
+  border-radius: 1px;
+}
+
+/* ========= CONTENT ========= */
+.main-content {
+  flex: 1;
+  padding-top: calc(var(--nav-h) + 16px);
+  padding-bottom: calc(var(--nav-h) + 16px);
+  padding-left: 16px;
+  padding-right: 16px;
+  overflow-y: auto;
+}
+
+.section { display: none; }
+.section.active { display: block; animation: fadeIn 0.4s ease; }
+
+@keyframes fadeIn {
+  from { opacity:0; transform: translateY(12px); }
+  to { opacity:1; transform: translateY(0); }
+}
+
+/* ========= CARDS ========= */
+.card {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--teal), transparent);
+  opacity: 0.6;
+}
+
+.card-green {
+  background: var(--glass2);
+  border-color: var(--border2);
+}
+
+.card-green::before {
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+}
+
+.section-title {
+  font-family: var(--font2);
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: var(--teal);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.section-title::before {
+  content: '';
+  width: 3px;
+  height: 20px;
+  background: linear-gradient(to bottom, var(--teal), var(--green));
+  border-radius: 2px;
+}
+
+/* ========= DASHBOARD ========= */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.stat-card {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 12px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-num {
+  font-family: var(--font2);
+  font-size: 2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  line-height: 1;
+}
+
+.stat-label {
+  font-size: 0.65rem;
+  letter-spacing: 1px;
+  color: var(--text2);
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+/* WEATHER */
+.weather-card {
+  background: linear-gradient(135deg, rgba(0,30,50,0.8), rgba(0,50,40,0.6));
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+  position: relative;
+  overflow: hidden;
+}
+
+.weather-card::after {
+  content: '';
+  position: absolute;
+  top: -30px; right: -30px;
+  width: 120px; height: 120px;
+  background: radial-gradient(circle, rgba(0,212,212,0.15), transparent);
+  border-radius: 50%;
+}
+
+.wx-main { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.wx-icon-big { font-size: 3rem; }
+.wx-temp-big { font-family: var(--font2); font-size: 2.8rem; font-weight: 700; color: var(--teal); }
+.wx-info { flex: 1; }
+.wx-desc-text { font-size: 0.85rem; color: var(--text2); text-transform: capitalize; letter-spacing: 1px; }
+.wx-date-text { font-size: 0.75rem; color: var(--text2); margin-top: 3px; }
+
+.wx-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.wx-item {
+  background: rgba(0,0,0,0.3);
+  border-radius: 10px;
+  padding: 10px;
+  text-align: center;
+}
+
+.wx-item-label { font-size: 0.6rem; letter-spacing: 1px; color: var(--text2); }
+.wx-item-val { font-family: var(--font2); font-size: 1rem; color: var(--green); font-weight: 600; margin-top: 2px; }
+
+.wx-tip {
+  background: rgba(255,200,0,0.1);
+  border: 1px solid rgba(255,200,0,0.3);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  color: #ffd700;
+  margin-top: 14px;
+  display: none;
+}
+
+/* CONTROL PANEL */
+.control-panel {
+  background: linear-gradient(135deg, var(--glass2), var(--glass));
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.panel-title {
+  font-family: var(--font2);
+  font-size: 0.9rem;
+  letter-spacing: 2px;
+  color: var(--green);
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+
+.progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--text2);
+  margin-bottom: 8px;
+}
+
+.progress-bar {
+  background: rgba(0,0,0,0.4);
+  border-radius: 100px;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border2);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), var(--green));
+  border-radius: 100px;
+  transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  position: relative;
+}
+
+.progress-fill::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 20px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4));
+  border-radius: 100px;
+}
+
+.progress-pct {
+  font-family: var(--font2);
+  font-size: 2.2rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-align: center;
+  margin: 10px 0 4px;
+}
+
+/* ========= PLANTAS ========= */
+.plant-list { display: flex; flex-direction: column; gap: 12px; }
+
+.plant-card {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s;
+}
+
+.plant-card:hover { border-color: var(--teal); box-shadow: var(--glow); }
+
+.plant-emoji {
+  font-size: 2.2rem;
+  width: 52px;
+  height: 52px;
+  background: rgba(0,0,0,0.3);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+
+.plant-info { flex: 1; min-width: 0; }
+.plant-name { font-family: var(--font2); font-size: 1.05rem; font-weight: 700; letter-spacing: 1px; color: var(--text); }
+.plant-meta { font-size: 0.75rem; color: var(--text2); margin-top: 3px; }
+
+.plant-status {
+  font-size: 0.7rem;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-family: var(--font2);
+}
+
+.status-ok { background: rgba(57,255,143,0.15); color: var(--green); border: 1px solid rgba(57,255,143,0.3); }
+.status-warn { background: rgba(255,200,0,0.15); color: #ffd700; border: 1px solid rgba(255,200,0,0.3); }
+.status-bad { background: rgba(255,80,80,0.15); color: #ff7777; border: 1px solid rgba(255,80,80,0.3); }
+
+.plant-actions { display: flex; gap: 6px; margin-top: 10px; }
+
+.btn-small {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0,0,0,0.3);
+  color: var(--text2);
+  font-size: 0.72rem;
+  letter-spacing: 1px;
+  cursor: pointer;
+  font-family: var(--font2);
+  font-weight: 600;
+  transition: all 0.25s;
+}
+
+.btn-regar {
+  border-color: rgba(57,255,143,0.4);
+  color: var(--green);
+  background: rgba(57,255,143,0.08);
+}
+
+.btn-regar:hover { background: rgba(57,255,143,0.2); box-shadow: 0 0 12px rgba(57,255,143,0.2); }
+.btn-small:hover { border-color: var(--teal); color: var(--teal); }
+
+/* FAB */
+.fab {
+  position: fixed;
+  bottom: calc(var(--nav-h) + 16px);
+  right: 20px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  border: none;
+  font-size: 1.5rem;
+  color: var(--bg);
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0,212,212,0.4);
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 99;
+}
+
+.fab:hover { transform: scale(1.08) translateY(-2px); box-shadow: 0 8px 30px rgba(0,212,212,0.5); }
+.fab:active { transform: scale(0.96); }
+
+/* ========= MODAL ========= */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(6px);
+  z-index: 200;
+  display: none;
+  align-items: flex-end;
+  padding: 20px;
+}
+
+.modal-overlay.open { display: flex; animation: fadeIn 0.3s ease; }
+
+.modal {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 20px 20px 20px 20px;
+  padding: 24px;
+  width: 100%;
+  max-width: 500px;
+  margin: 0 auto;
+  animation: slideUp 0.3s cubic-bezier(0.4,0,0.2,1);
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(60px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-title {
+  font-family: var(--font2);
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--teal);
+  margin-bottom: 20px;
+}
+
+.modal-close {
+  float: right;
+  background: none;
+  border: none;
+  color: var(--text2);
+  font-size: 1.3rem;
+  cursor: pointer;
+  margin-top: -4px;
+}
+
+/* ========= HISTORIAL ========= */
+.historial-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(0,212,212,0.1);
+}
+
+.hist-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.hist-dot.manual { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.hist-dot.auto { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+
+.hist-info { flex: 1; }
+.hist-plant { font-size: 0.88rem; font-weight: 600; color: var(--text); }
+.hist-date { font-size: 0.72rem; color: var(--text2); margin-top: 2px; }
+.hist-type { font-size: 0.68rem; letter-spacing: 1px; padding: 3px 8px; border-radius: 20px; font-family: var(--font2); }
+.hist-type.manual { background: rgba(57,255,143,0.15); color: var(--green); }
+.hist-type.auto { background: rgba(0,212,212,0.15); color: var(--teal); }
+
+/* ========= DIARIO ========= */
+.diary-entry {
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.diary-meta { display: flex; justify-content: space-between; margin-bottom: 8px; }
+.diary-plant { font-size: 0.75rem; letter-spacing: 1px; color: var(--teal); font-family: var(--font2); font-weight: 600; }
+.diary-date { font-size: 0.7rem; color: var(--text2); }
+.diary-text { font-size: 0.88rem; color: var(--text); line-height: 1.5; }
+
+/* ========= PANEL ADMIN ========= */
+.pin-screen {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.pin-display {
+  font-family: var(--font2);
+  font-size: 3rem;
+  letter-spacing: 16px;
+  color: var(--teal);
+  min-height: 60px;
+}
+
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 70px);
+  gap: 10px;
+}
+
+.pin-btn {
+  width: 70px; height: 70px;
+  border-radius: 14px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--font2);
+  font-size: 1.5rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.pin-btn:hover { background: rgba(0,212,212,0.15); border-color: var(--teal); }
+.pin-btn:active { transform: scale(0.9); }
+
+/* MSG */
+.msg-bubble {
+  padding: 10px 14px;
+  border-radius: 12px;
+  max-width: 80%;
+  margin-bottom: 10px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.msg-bubble.mine {
+  background: rgba(0,212,212,0.15);
+  border: 1px solid rgba(0,212,212,0.3);
+  align-self: flex-end;
+  margin-left: auto;
+}
+
+.msg-bubble.theirs {
+  background: rgba(57,255,143,0.1);
+  border: 1px solid rgba(57,255,143,0.2);
+}
+
+.msg-sender { font-size: 0.65rem; letter-spacing: 1px; margin-bottom: 4px; font-family: var(--font2); font-weight: 600; }
+.msg-sender.mine-s { color: var(--teal); }
+.msg-sender.their-s { color: var(--green); }
+
+.msg-time { font-size: 0.6rem; color: var(--text2); margin-top: 4px; }
+
+.chat-area {
+  height: 250px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0;
+  gap: 6px;
+}
+
+.chat-input-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chat-input {
+  flex: 1;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 14px;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.chat-input:focus { border-color: var(--teal); }
+
+.btn-send {
+  padding: 11px 18px;
+  background: linear-gradient(135deg, var(--teal), var(--green));
+  border: none;
+  border-radius: 10px;
+  color: var(--bg);
+  font-family: var(--font2);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-send:hover { transform: scale(1.05); }
+
+/* NOTIF TOAST */
+.toast {
+  position: fixed;
+  top: 80px;
+  right: 20px;
+  background: rgba(6,13,26,0.95);
+  border: 1px solid var(--green);
+  border-radius: 14px;
+  padding: 14px 18px;
+  z-index: 300;
+  box-shadow: 0 8px 30px rgba(57,255,143,0.3);
+  font-size: 0.88rem;
+  max-width: 280px;
+  animation: toastIn 0.4s cubic-bezier(0.4,0,0.2,1);
+  display: none;
+}
+
+.toast.show { display: block; }
+.toast-title { font-family: var(--font2); font-weight: 700; color: var(--green); letter-spacing: 1px; margin-bottom: 4px; }
+.toast-msg { color: var(--text2); }
+
+@keyframes toastIn {
+  from { transform: translateX(100px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* FOTO */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.photo-thumb {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.photo-thumb:hover { border-color: var(--teal); box-shadow: var(--glow); }
+
+.photo-add {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 2px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: var(--text2);
+  cursor: pointer;
+  transition: all 0.3s;
+  background: transparent;
+}
+
+.photo-add:hover { border-color: var(--teal); color: var(--teal); }
+
+/* select/textarea */
+select.form-input option { background: var(--bg2); }
+textarea.form-input { resize: vertical; min-height: 90px; }
+
+/* toggle */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(0,212,212,0.1);
+}
+
+.toggle-label { font-size: 0.88rem; color: var(--text); }
+
+.toggle {
+  position: relative;
+  width: 46px;
+  height: 24px;
+}
+
+.toggle input { opacity: 0; width: 0; height: 0; }
+
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  transition: all 0.3s;
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  height: 16px; width: 16px;
+  left: 3px; bottom: 3px;
+  background: var(--text2);
+  border-radius: 50%;
+  transition: all 0.3s;
+}
+
+.toggle input:checked + .toggle-slider { background: rgba(0,212,212,0.2); border-color: var(--teal); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(22px); background: var(--teal); }
+
+/* RIEGO STATUS */
+.riego-status {
+  background: rgba(57,255,143,0.08);
+  border: 1px solid rgba(57,255,143,0.25);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  color: var(--green);
+  margin-top: 8px;
+}
+
+/* users list in admin */
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(0,212,212,0.1);
+}
+
+.user-avatar {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--teal2), var(--green3));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font2);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: white;
+  flex-shrink: 0;
+}
+
+.user-name { font-size: 0.9rem; font-weight: 600; color: var(--text); }
+.user-meta { font-size: 0.7rem; color: var(--text2); }
+
+.mb-16 { margin-bottom: 16px; }
+.mb-12 { margin-bottom: 12px; }
+.mt-8 { margin-top: 8px; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+
+/* Install banner */
+.install-banner {
+  background: linear-gradient(135deg, rgba(0,212,212,0.12), rgba(57,255,143,0.08));
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+  cursor: pointer;
+}
+
+.install-banner .install-icon { font-size: 1.8rem; flex-shrink: 0; }
+.install-banner .install-text .it1 { font-family: var(--font2); font-size: 0.9rem; font-weight: 700; color: var(--green); letter-spacing: 1px; }
+.install-banner .install-text .it2 { font-size: 0.73rem; color: var(--text2); margin-top: 2px; }
+
+@media(max-width:380px) {
+  .stats-row { grid-template-columns: repeat(3,1fr); gap:8px; }
+  .stat-num { font-size:1.6rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== AUTH SCREEN ===== -->
+<div id="auth-screen">
+  <img src="logo.png" alt="HuertoAscoy" class="auth-logo" onerror="this.style.display='none'">
+  <div class="auth-title">HUERTO ASCOY</div>
+  <div class="auth-sub">SISTEMA DE GESTIÓN INTELIGENTE</div>
+
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="showAuthTab('login')">ACCEDER</button>
+      <button class="auth-tab" onclick="showAuthTab('register')">REGISTRO</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="tab-login">
+      <div class="form-group">
+        <label class="form-label">USUARIO</label>
+        <input type="email" id="login-email" class="form-input" placeholder="usuario@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">CONTRASEÑA</label>
+        <input type="password" id="login-pass" class="form-input" placeholder="••••••••">
+      </div>
+      <button class="btn-primary" onclick="doLogin()">INICIAR SESIÓN</button>
+      <div class="error-msg" id="login-error"></div>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="tab-register" style="display:none">
+      <div class="form-group">
+        <label class="form-label">NOMBRE</label>
+        <input type="text" id="reg-name" class="form-input" placeholder="Tu nombre">
+      </div>
+      <div class="form-group">
+        <label class="form-label">EMAIL</label>
+        <input type="email" id="reg-email" class="form-input" placeholder="usuario@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">CONTRASEÑA</label>
+        <input type="password" id="reg-pass" class="form-input" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label class="form-label">CÓDIGO SECRETO</label>
+        <input type="password" id="reg-code" class="form-input" placeholder="Código de acceso">
+      </div>
+      <button class="btn-primary" onclick="doRegister()">CREAR CUENTA</button>
+      <div class="error-msg" id="reg-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== APP SCREEN ===== -->
+<div id="app-screen">
+
+  <!-- TOP NAV -->
+  <nav class="top-nav">
+    <img src="logo.png" alt="" class="nav-logo" onerror="this.style.display='none'">
+    <span class="nav-brand">HUERTO ASCOY</span>
+    <span class="nav-user" id="nav-username"></span>
+    <div class="nav-actions">
+      <button class="nav-btn" onclick="showSection('panel')" style="position:relative">
+        ⚙️
+        <span class="notif-dot" id="admin-notif" style="display:none"></span>
+      </button>
+      <button class="nav-btn" onclick="doLogout()">SALIR</button>
+    </div>
+  </nav>
+
+  <!-- MAIN -->
+  <div class="main-content">
+
+    <!-- DASHBOARD -->
+    <div class="section active" id="sec-dashboard">
+      <div id="install-banner-wrap"></div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-num" id="stat-plantas">0</div>
+          <div class="stat-label">PLANTAS</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-riegos">0</div>
+          <div class="stat-label">RIEGOS HOY</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="stat-pendientes">0</div>
+          <div class="stat-label">PENDIENTES</div>
+        </div>
+      </div>
+
+      <!-- Control Panel - % regadas -->
+      <div class="control-panel mb-16">
+        <div class="panel-title">📊 PANEL DE CONTROL — RIEGO HOY</div>
+        <div class="progress-pct" id="pct-regadas">0%</div>
+        <div class="progress-label">
+          <span id="pct-label">0 de 0 plantas regadas</span>
+          <span id="pct-last">—</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- CLIMA -->
+      <div class="section-title">🌤️ CLIMA — CIEZA</div>
+      <div class="weather-card mb-16">
+        <div class="wx-main">
+          <div class="wx-icon-big wx-icon">☀️</div>
+          <div>
+            <div class="wx-temp-big"><span class="wx-temp">—</span></div>
+            <div class="wx-desc-text wx-desc">cargando...</div>
+            <div class="wx-date-text wx-date">—</div>
+          </div>
+        </div>
+        <div class="wx-grid">
+          <div class="wx-item">
+            <div class="wx-item-label">HUMEDAD</div>
+            <div class="wx-item-val wx-hum">—</div>
+          </div>
+          <div class="wx-item">
+            <div class="wx-item-label">VIENTO</div>
+            <div class="wx-item-val wx-wind">—</div>
+          </div>
+          <div class="wx-item">
+            <div class="wx-item-label">SENSACIÓN</div>
+            <div class="wx-item-val wx-feels">—</div>
+          </div>
+        </div>
+        <div class="wx-tip"></div>
+      </div>
+
+      <div class="section-title">💧 ÚLTIMOS RIEGOS</div>
+      <div class="card" id="last-riegos">
+        <div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:20px">Sin registros aún</div>
+      </div>
+    </div>
+
+    <!-- MIS PLANTAS -->
+    <div class="section" id="sec-plantas">
+      <div class="section-title">🌿 MIS PLANTAS</div>
+      <div class="plant-list" id="plant-list">
+        <div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:40px">Sin plantas registradas</div>
+      </div>
+    </div>
+
+    <!-- RIEGO -->
+    <div class="section" id="sec-riego">
+      <div class="section-title">💧 SISTEMA DE RIEGO</div>
+      <div id="riego-plants-list">
+        <div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:40px">Añade plantas primero</div>
+      </div>
+    </div>
+
+    <!-- SEGUIMIENTO VISUAL -->
+    <div class="section" id="sec-fotos">
+      <div class="section-title">📸 SEGUIMIENTO VISUAL</div>
+      <div class="form-group mb-12">
+        <label class="form-label">PLANTA</label>
+        <select id="foto-plant-sel" class="form-input">
+          <option value="">Seleccionar planta...</option>
+        </select>
+      </div>
+      <div class="photo-grid" id="photo-grid">
+        <button class="photo-add" onclick="triggerPhotoUpload()">+</button>
+      </div>
+      <input type="file" id="photo-input" accept="image/*" style="display:none" onchange="uploadPhoto(this)">
+    </div>
+
+    <!-- DIARIO -->
+    <div class="section" id="sec-diario">
+      <div class="section-title">📝 DIARIO DEL HUERTO</div>
+      <div class="card mb-16">
+        <div class="form-group">
+          <label class="form-label">PLANTA</label>
+          <select id="diary-plant-sel" class="form-input">
+            <option value="">Seleccionar...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">TIPO</label>
+          <select id="diary-type" class="form-input">
+            <option value="nota">📝 Nota</option>
+            <option value="fertilizante">🌱 Fertilizante</option>
+            <option value="problema">⚠️ Problema</option>
+            <option value="observacion">👁️ Observación</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">NOTA</label>
+          <textarea id="diary-text" class="form-input" placeholder="Escribe tu observación..."></textarea>
+        </div>
+        <button class="btn-primary" onclick="saveDiaryEntry()">GUARDAR ENTRADA</button>
+      </div>
+      <div class="section-title">HISTORIAL</div>
+      <div id="diary-list">
+        <div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:20px">Sin entradas</div>
+      </div>
+    </div>
+
+    <!-- PANEL ADMIN -->
+    <div class="section" id="sec-panel">
+      <div class="section-title">⚙️ PANEL DE CONTROL</div>
+
+      <!-- PIN gate -->
+      <div id="panel-locked">
+        <div class="pin-screen">
+          <div style="font-family:var(--font2);letter-spacing:2px;color:var(--text2);font-size:0.85rem">CÓDIGO DE ACCESO</div>
+          <div class="pin-display" id="pin-display">• • • •</div>
+          <div class="pin-grid">
+            <button class="pin-btn" onclick="pinPress(1)">1</button>
+            <button class="pin-btn" onclick="pinPress(2)">2</button>
+            <button class="pin-btn" onclick="pinPress(3)">3</button>
+            <button class="pin-btn" onclick="pinPress(4)">4</button>
+            <button class="pin-btn" onclick="pinPress(5)">5</button>
+            <button class="pin-btn" onclick="pinPress(6)">6</button>
+            <button class="pin-btn" onclick="pinPress(7)">7</button>
+            <button class="pin-btn" onclick="pinPress(8)">8</button>
+            <button class="pin-btn" onclick="pinPress(9)">9</button>
+            <button class="pin-btn" onclick="pinClear()">✕</button>
+            <button class="pin-btn" onclick="pinPress(0)">0</button>
+            <button class="pin-btn" onclick="pinConfirm()">✓</button>
+          </div>
+          <div class="error-msg" id="pin-error" style="display:none;text-align:center">PIN incorrecto</div>
+        </div>
+      </div>
+
+      <div id="panel-unlocked" style="display:none">
+        <div class="section-title">👥 USUARIOS</div>
+        <div class="card mb-16" id="users-list">
+          <div style="color:var(--text2);font-size:0.85rem">Cargando...</div>
+        </div>
+
+        <div class="section-title">💬 MENSAJES</div>
+        <div class="card">
+          <div class="chat-area" id="chat-area"></div>
+          <div class="chat-input-row">
+            <input type="text" id="chat-msg-input" class="chat-input" placeholder="Escribe un mensaje...">
+            <button class="btn-send" onclick="sendMessage()">➤</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" onclick="showSection('dashboard')" id="nav-dashboard">
+      <span class="icon">🏠</span><span class="label">INICIO</span>
+    </button>
+    <button class="nav-item" onclick="showSection('plantas')" id="nav-plantas">
+      <span class="icon">🌿</span><span class="label">PLANTAS</span>
+    </button>
+    <button class="nav-item" onclick="showSection('riego')" id="nav-riego">
+      <span class="icon">💧</span><span class="label">RIEGO</span>
+    </button>
+    <button class="nav-item" onclick="showSection('fotos')" id="nav-fotos">
+      <span class="icon">📸</span><span class="label">FOTOS</span>
+    </button>
+    <button class="nav-item" onclick="showSection('diario')" id="nav-diario">
+      <span class="icon">📝</span><span class="label">DIARIO</span>
+    </button>
+  </nav>
+
+  <!-- FAB add plant -->
+  <button class="fab" id="fab-add" onclick="openAddPlant()">＋</button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-title" id="toast-title">Notificación</div>
+  <div class="toast-msg" id="toast-msg"></div>
+</div>
+
+<!-- MODAL ADD PLANT -->
+<div class="modal-overlay" id="modal-plant">
+  <div class="modal">
+    <div class="flex-between mb-16">
+      <div class="modal-title">🌱 AÑADIR PLANTA</div>
+      <button class="modal-close" onclick="closeModal('modal-plant')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">NOMBRE</label>
+      <input type="text" id="p-name" class="form-input" placeholder="Ej: Tomate Cherry">
+    </div>
+    <div class="form-group">
+      <label class="form-label">TIPO</label>
+      <select id="p-type" class="form-input">
+        <option value="🍅 Tomate">🍅 Tomate</option>
+        <option value="🥒 Pepino">🥒 Pepino</option>
+        <option value="🌶️ Pimiento">🌶️ Pimiento</option>
+        <option value="🥬 Lechuga">🥬 Lechuga</option>
+        <option value="🌿 Hierbas">🌿 Hierbas</option>
+        <option value="🫑 Berenjena">🫑 Berenjena</option>
+        <option value="🧄 Ajo">🧄 Ajo</option>
+        <option value="🧅 Cebolla">🧅 Cebolla</option>
+        <option value="🌱 Otra">🌱 Otra</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">FRECUENCIA DE RIEGO (DÍAS)</label>
+      <input type="number" id="p-freq" class="form-input" value="2" min="1" max="30">
+    </div>
+    <div class="form-group">
+      <label class="form-label">ESTADO</label>
+      <select id="p-status" class="form-input">
+        <option value="Sana">✅ Sana</option>
+        <option value="Vigilar">⚠️ Vigilar</option>
+        <option value="Problema">❌ Problema</option>
+      </select>
+    </div>
+    <button class="btn-primary" onclick="savePlant()">AÑADIR PLANTA</button>
+  </div>
+</div>
+
+<!-- MODAL PLANT DETAIL -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal">
+    <div class="flex-between mb-16">
+      <div class="modal-title" id="detail-title">🌱 DETALLE</div>
+      <button class="modal-close" onclick="closeModal('modal-detail')">✕</button>
+    </div>
+
+    <!-- Riego auto config -->
+    <div class="card-green card mb-12">
+      <div class="panel-title">⚙️ RIEGO AUTOMÁTICO</div>
+      <div class="toggle-row">
+        <span class="toggle-label">Activar riego automático</span>
+        <label class="toggle">
+          <input type="checkbox" id="auto-toggle">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div class="form-group mt-8">
+        <label class="form-label">HORA DIARIA</label>
+        <input type="time" id="auto-time" class="form-input" value="08:00">
+      </div>
+      <div class="form-group">
+        <label class="form-label">FRECUENCIA</label>
+        <select id="auto-freq" class="form-input">
+          <option value="1">Diario</option>
+          <option value="2">Cada 2 días</option>
+          <option value="3">Cada 3 días</option>
+        </select>
+      </div>
+      <div class="riego-status" id="auto-status" style="display:none"></div>
+      <button class="btn-primary mt-8" onclick="saveAutoRiego()">GUARDAR CONFIG</button>
+    </div>
+
+    <!-- Historial -->
+    <div class="section-title">HISTORIAL DE RIEGO</div>
+    <div id="detail-historial">
+      <div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:16px">Sin riegos</div>
+    </div>
+    <div class="mt-8">
+      <button class="btn-primary" style="background:rgba(255,80,80,0.2);border:1px solid rgba(255,80,80,0.4);color:#ff7777;" onclick="deletePlant()">🗑️ ELIMINAR PLANTA</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================================
+// STATE
+// =========================================
+let currentUser = null;
+let currentUsername = '';
+let plants = {};
+let riegoHistory = {};
+let currentPlantId = null;
+let pinBuffer = '';
+let panelUnlocked = false;
+let deferredInstall = null;
+let unreadMsgs = 0;
+
+// =========================================
+// AUTH
+// =========================================
+function showAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0 && tab==='login') || (i===1 && tab==='register'));
+  });
+  document.getElementById('tab-login').style.display = tab==='login' ? 'block' : 'none';
+  document.getElementById('tab-register').style.display = tab==='register' ? 'block' : 'none';
+}
+
+async function doRegister() {
+  const name = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass = document.getElementById('reg-pass').value;
+  const code = document.getElementById('reg-code').value;
+  const err = document.getElementById('reg-error');
+
+  if(code !== 'gimoya') { err.textContent='Código secreto incorrecto'; err.style.display='block'; return; }
+  if(!name || !email || !pass) { err.textContent='Completa todos los campos'; err.style.display='block'; return; }
+
+  err.style.display='none';
+  try {
+    const {auth, createUserWithEmailAndPassword, db, ref, set} = window._fb;
+    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    await set(ref(db, `users/${cred.user.uid}`), { name, email, createdAt: Date.now() });
+    showToast('✅ Cuenta creada', '¡Bienvenido al Huerto Ascoy!');
+  } catch(e) {
+    err.textContent = e.code === 'auth/email-already-in-use' ? 'Este email ya está registrado' : 'Error al registrar';
+    err.style.display='block';
+  }
+}
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-pass').value;
+  const err = document.getElementById('login-error');
+  err.style.display='none';
+  try {
+    const {auth, signInWithEmailAndPassword} = window._fb;
+    await signInWithEmailAndPassword(auth, email, pass);
+  } catch(e) {
+    err.textContent = 'Usuario o contraseña incorrectos';
+    err.style.display='block';
+  }
+}
+
+async function doLogout() {
+  const {auth, signOut} = window._fb;
+  await signOut(auth);
+}
+
+// AUTH STATE
+setTimeout(() => {
+  const {auth, onAuthStateChanged} = window._fb;
+  onAuthStateChanged(auth, user => {
+    if(user) {
+      currentUser = user;
+      document.getElementById('auth-screen').style.display = 'none';
+      document.getElementById('app-screen').style.display = 'flex';
+      loadUser();
+    } else {
+      currentUser = null;
+      document.getElementById('auth-screen').style.display = 'flex';
+      document.getElementById('app-screen').style.display = 'none';
+    }
+  });
+}, 500);
+
+async function loadUser() {
+  const {db, ref, get, onValue} = window._fb;
+  // get name
+  const snap = await get(ref(db, `users/${currentUser.uid}`));
+  if(snap.exists()) {
+    currentUsername = snap.val().name || currentUser.email;
+    document.getElementById('nav-username').textContent = currentUsername.toUpperCase();
+  }
+  loadPlants();
+  loadDiary();
+  window.fetchWeather();
+  checkAutoRiegos();
+  listenMessages();
+  showInstallBanner();
+}
+
+// =========================================
+// PLANTS
+// =========================================
+function loadPlants() {
+  const {db, ref, onValue} = window._fb;
+  onValue(ref(db, `plants/${currentUser.uid}`), snap => {
+    plants = snap.val() || {};
+    renderPlants();
+    renderRiegoSection();
+    updateStats();
+    updateProgress();
+    renderLastRiegos();
+    updateSelects();
+  });
+  onValue(ref(db, `riego/${currentUser.uid}`), snap => {
+    riegoHistory = snap.val() || {};
+    updateStats();
+    updateProgress();
+    renderLastRiegos();
+    if(currentPlantId) renderDetailHistorial(currentPlantId);
+  });
+}
+
+function renderPlants() {
+  const list = document.getElementById('plant-list');
+  const keys = Object.keys(plants);
+  if(!keys.length) {
+    list.innerHTML = '<div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:40px">Sin plantas. ¡Añade la primera!</div>';
+    return;
+  }
+  list.innerHTML = keys.map(id => {
+    const p = plants[id];
+    const statusClass = p.status === 'Sana' ? 'status-ok' : p.status === 'Vigilar' ? 'status-warn' : 'status-bad';
+    const emoji = (p.type || '🌱').split(' ')[0];
+    const wasWateredToday = wasPlantWateredToday(id);
+    return `
+    <div class="plant-card">
+      <div class="plant-emoji">${emoji}</div>
+      <div class="plant-info">
+        <div class="plant-name">${p.name}</div>
+        <div class="plant-meta">${p.type || ''} · Riego cada ${p.freq || 1} días</div>
+        <div class="plant-actions">
+          <button class="btn-small btn-regar" onclick="marcarRegado('${id}')" ${wasWateredToday ? 'style="opacity:0.5;cursor:default"' : ''}>
+            ${wasWateredToday ? '✅ Regada' : '💧 Regar'}
+          </button>
+          <button class="btn-small" onclick="openDetail('${id}')">⚙️ Detalle</button>
+        </div>
+      </div>
+      <span class="plant-status ${statusClass}">${p.status}</span>
+    </div>`;
+  }).join('');
+}
+
+function wasPlantWateredToday(plantId) {
+  const today = new Date().toDateString();
+  const hist = riegoHistory[plantId];
+  if(!hist) return false;
+  return Object.values(hist).some(r => new Date(r.timestamp).toDateString() === today);
+}
+
+function updateStats() {
+  const keys = Object.keys(plants);
+  document.getElementById('stat-plantas').textContent = keys.length;
+  const today = new Date().toDateString();
+  let riegosHoy = 0, pendientes = 0;
+  keys.forEach(id => {
+    if(wasPlantWateredToday(id)) riegosHoy++;
+    else pendientes++;
+  });
+  document.getElementById('stat-riegos').textContent = riegosHoy;
+  document.getElementById('stat-pendientes').textContent = pendientes;
+}
+
+function updateProgress() {
+  const keys = Object.keys(plants);
+  const total = keys.length;
+  if(!total) {
+    document.getElementById('pct-regadas').textContent = '0%';
+    document.getElementById('progress-fill').style.width = '0%';
+    document.getElementById('pct-label').textContent = '0 de 0 plantas regadas';
+    return;
+  }
+  const regadas = keys.filter(id => wasPlantWateredToday(id)).length;
+  const pct = Math.round((regadas / total) * 100);
+  document.getElementById('pct-regadas').textContent = pct + '%';
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('pct-label').textContent = `${regadas} de ${total} plantas regadas`;
+  const lastKey = Object.keys(riegoHistory).pop();
+  if(lastKey) {
+    const hist = riegoHistory[lastKey];
+    const lastEntry = Object.values(hist).pop();
+    if(lastEntry) {
+      const d = new Date(lastEntry.timestamp);
+      document.getElementById('pct-last').textContent = `Último: ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}`;
+    }
+  }
+}
+
+function renderLastRiegos() {
+  const el = document.getElementById('last-riegos');
+  const all = [];
+  Object.entries(riegoHistory).forEach(([pid, hist]) => {
+    Object.values(hist).forEach(r => {
+      all.push({ ...r, plantName: plants[pid]?.name || 'Planta' });
+    });
+  });
+  all.sort((a,b) => b.timestamp - a.timestamp);
+  const recent = all.slice(0, 5);
+  if(!recent.length) {
+    el.innerHTML = '<div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:20px">Sin registros aún</div>';
+    return;
+  }
+  el.innerHTML = recent.map(r => {
+    const d = new Date(r.timestamp);
+    return `<div class="historial-item">
+      <div class="hist-dot ${r.type === 'Manual' ? 'manual' : 'auto'}"></div>
+      <div class="hist-info">
+        <div class="hist-plant">💧 ${r.plantName}</div>
+        <div class="hist-date">${d.toLocaleDateString('es-ES')} · ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</div>
+      </div>
+      <span class="hist-type ${r.type === 'Manual' ? 'manual' : 'auto'}">${r.type}</span>
+    </div>`;
+  }).join('');
+}
+
+async function marcarRegado(plantId) {
+  if(wasPlantWateredToday(plantId)) return;
+  const {db, ref, push} = window._fb;
+  const entry = { timestamp: Date.now(), type: 'Manual', plantId };
+  await push(ref(db, `riego/${currentUser.uid}/${plantId}`), entry);
+  showToast('💧 Regado', `${plants[plantId]?.name} marcada como regada`);
+}
+
+function openAddPlant() {
+  document.getElementById('modal-plant').classList.add('open');
+}
+
+async function savePlant() {
+  const name = document.getElementById('p-name').value.trim();
+  if(!name) return;
+  const {db, ref, push} = window._fb;
+  await push(ref(db, `plants/${currentUser.uid}`), {
+    name,
+    type: document.getElementById('p-type').value,
+    freq: parseInt(document.getElementById('p-freq').value) || 2,
+    status: document.getElementById('p-status').value,
+    createdAt: Date.now()
+  });
+  closeModal('modal-plant');
+  document.getElementById('p-name').value = '';
+  showToast('🌱 Planta añadida', name + ' añadida al huerto');
+}
+
+function openDetail(plantId) {
+  currentPlantId = plantId;
+  const p = plants[plantId];
+  document.getElementById('detail-title').textContent = '🌱 ' + p.name;
+
+  // load auto config
+  const {db, ref, get} = window._fb;
+  get(ref(db, `autoRiego/${currentUser.uid}/${plantId}`)).then(snap => {
+    const conf = snap.val() || {};
+    document.getElementById('auto-toggle').checked = conf.active || false;
+    document.getElementById('auto-time').value = conf.time || '08:00';
+    document.getElementById('auto-freq').value = conf.freq || '1';
+    const status = document.getElementById('auto-status');
+    if(conf.active) {
+      status.style.display='block';
+      status.textContent = `✅ Riego automático programado a las ${conf.time || '08:00'}`;
+    } else {
+      status.style.display='none';
+    }
+  });
+
+  renderDetailHistorial(plantId);
+  document.getElementById('modal-detail').classList.add('open');
+}
+
+function renderDetailHistorial(plantId) {
+  const el = document.getElementById('detail-historial');
+  const hist = riegoHistory[plantId];
+  if(!hist) { el.innerHTML = '<div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:16px">Sin riegos</div>'; return; }
+  const entries = Object.values(hist).sort((a,b) => b.timestamp - a.timestamp).slice(0, 10);
+  el.innerHTML = entries.map(r => {
+    const d = new Date(r.timestamp);
+    return `<div class="historial-item">
+      <div class="hist-dot ${r.type === 'Manual' ? 'manual' : 'auto'}"></div>
+      <div class="hist-info">
+        <div class="hist-date">${d.toLocaleDateString('es-ES')} · ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</div>
+      </div>
+      <span class="hist-type ${r.type === 'Manual' ? 'manual' : 'auto'}">${r.type}</span>
+    </div>`;
+  }).join('');
+}
+
+async function saveAutoRiego() {
+  if(!currentPlantId) return;
+  const {db, ref, set} = window._fb;
+  const conf = {
+    active: document.getElementById('auto-toggle').checked,
+    time: document.getElementById('auto-time').value,
+    freq: document.getElementById('auto-freq').value
+  };
+  await set(ref(db, `autoRiego/${currentUser.uid}/${currentPlantId}`), conf);
+  const status = document.getElementById('auto-status');
+  if(conf.active) {
+    status.style.display='block';
+    status.textContent = `✅ Riego automático programado a las ${conf.time}`;
+    showToast('⏰ Riego automático', `Programado a las ${conf.time}`);
+  } else {
+    status.style.display='none';
+    showToast('⏸️ Riego automático', 'Desactivado');
+  }
+}
+
+async function deletePlant() {
+  if(!currentPlantId || !confirm('¿Eliminar esta planta?')) return;
+  const {db, ref, remove} = window._fb;
+  await remove(ref(db, `plants/${currentUser.uid}/${currentPlantId}`));
+  await remove(ref(db, `riego/${currentUser.uid}/${currentPlantId}`));
+  closeModal('modal-detail');
+  showToast('🗑️ Eliminada', 'Planta eliminada del huerto');
+}
+
+// =========================================
+// RIEGO SECTION
+// =========================================
+function renderRiegoSection() {
+  const el = document.getElementById('riego-plants-list');
+  const keys = Object.keys(plants);
+  if(!keys.length) {
+    el.innerHTML = '<div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:40px">Añade plantas primero</div>';
+    return;
+  }
+  el.innerHTML = keys.map(id => {
+    const p = plants[id];
+    const emoji = (p.type || '🌱').split(' ')[0];
+    const wasWatered = wasPlantWateredToday(id);
+    return `<div class="card mb-12">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <div style="font-size:1.8rem">${emoji}</div>
+        <div>
+          <div style="font-family:var(--font2);font-weight:700;letter-spacing:1px">${p.name}</div>
+          <div style="font-size:0.72rem;color:var(--text2)">Riego cada ${p.freq} días</div>
+        </div>
+        <div style="margin-left:auto">
+          ${wasWatered ? '<span style="color:var(--green);font-size:0.75rem;font-family:var(--font2)">✅ REGADA</span>' : '<span style="color:#ffd700;font-size:0.75rem;font-family:var(--font2)">⏳ PENDIENTE</span>'}
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-small btn-regar" onclick="marcarRegado('${id}')" style="flex:1;text-align:center" ${wasWatered ? 'style="opacity:0.5"' : ''}>
+          💧 ${wasWatered ? 'Ya regada' : 'Marcar como regado'}
+        </button>
+        <button class="btn-small" onclick="openDetail('${id}')" style="padding:7px 12px">⚙️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// =========================================
+// AUTO RIEGO CHECK
+// =========================================
+function checkAutoRiegos() {
+  setInterval(async () => {
+    if(!currentUser || !Object.keys(plants).length) return;
+    const {db, ref, get, push} = window._fb;
+    const now = new Date();
+    const hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+
+    for(const plantId of Object.keys(plants)) {
+      const snap = await get(ref(db, `autoRiego/${currentUser.uid}/${plantId}`));
+      const conf = snap.val();
+      if(!conf || !conf.active) continue;
+      if(conf.time !== hhmm) continue;
+      if(wasPlantWateredToday(plantId)) continue;
+      await push(ref(db, `riego/${currentUser.uid}/${plantId}`), {
+        timestamp: Date.now(), type: 'Automático', plantId
+      });
+      showToast('⏰ Riego automático', `${plants[plantId]?.name} regada automáticamente`);
+    }
+  }, 60000); // check every minute
+}
+
+// =========================================
+// FOTOS
+// =========================================
+function updateSelects() {
+  const keys = Object.keys(plants);
+  const opts = '<option value="">Seleccionar...</option>' + keys.map(id => `<option value="${id}">${plants[id].name}</option>`).join('');
+  document.getElementById('foto-plant-sel').innerHTML = opts;
+  document.getElementById('diary-plant-sel').innerHTML = opts;
+  document.getElementById('foto-plant-sel').onchange = () => loadPhotos(document.getElementById('foto-plant-sel').value);
+}
+
+function triggerPhotoUpload() {
+  const plantId = document.getElementById('foto-plant-sel').value;
+  if(!plantId) { showToast('⚠️', 'Selecciona una planta primero'); return; }
+  document.getElementById('photo-input').click();
+}
+
+async function uploadPhoto(input) {
+  const file = input.files[0];
+  if(!file) return;
+  const plantId = document.getElementById('foto-plant-sel').value;
+  const reader = new FileReader();
+  reader.onload = async (e) => {
+    const {db, ref, push} = window._fb;
+    await push(ref(db, `photos/${currentUser.uid}/${plantId}`), {
+      data: e.target.result,
+      timestamp: Date.now()
+    });
+    loadPhotos(plantId);
+    showToast('📸', 'Foto guardada');
+  };
+  reader.readAsDataURL(file);
+}
+
+async function loadPhotos(plantId) {
+  if(!plantId) return;
+  const {db, ref, get} = window._fb;
+  const snap = await get(ref(db, `photos/${currentUser.uid}/${plantId}`));
+  const grid = document.getElementById('photo-grid');
+  const photos = snap.val() ? Object.values(snap.val()).sort((a,b) => b.timestamp-a.timestamp) : [];
+  grid.innerHTML = '<button class="photo-add" onclick="triggerPhotoUpload()">+</button>';
+  photos.forEach(p => {
+    const img = document.createElement('img');
+    img.className = 'photo-thumb';
+    img.src = p.data;
+    const d = new Date(p.timestamp).toLocaleDateString('es-ES');
+    img.title = d;
+    img.onclick = () => { window.open(p.data, '_blank'); };
+    grid.prepend(img);
+  });
+}
+
+// =========================================
+// DIARY
+// =========================================
+async function saveDiaryEntry() {
+  const plantId = document.getElementById('diary-plant-sel').value;
+  const text = document.getElementById('diary-text').value.trim();
+  if(!plantId || !text) { showToast('⚠️', 'Completa todos los campos'); return; }
+  const {db, ref, push} = window._fb;
+  await push(ref(db, `diary/${currentUser.uid}`), {
+    plantId, plantName: plants[plantId]?.name,
+    type: document.getElementById('diary-type').value,
+    text, timestamp: Date.now()
+  });
+  document.getElementById('diary-text').value = '';
+  showToast('📝', 'Entrada guardada');
+}
+
+function loadDiary() {
+  const {db, ref, onValue} = window._fb;
+  onValue(ref(db, `diary/${currentUser.uid}`), snap => {
+    const data = snap.val() || {};
+    const el = document.getElementById('diary-list');
+    const entries = Object.values(data).sort((a,b) => b.timestamp - a.timestamp);
+    if(!entries.length) { el.innerHTML = '<div style="color:var(--text2);font-size:0.85rem;text-align:center;padding:20px">Sin entradas</div>'; return; }
+    const typeEmoji = { nota:'📝', fertilizante:'🌱', problema:'⚠️', observacion:'👁️' };
+    el.innerHTML = entries.map(e => {
+      const d = new Date(e.timestamp);
+      return `<div class="diary-entry">
+        <div class="diary-meta">
+          <span class="diary-plant">${typeEmoji[e.type]||'📝'} ${e.plantName || 'General'}</span>
+          <span class="diary-date">${d.toLocaleDateString('es-ES')}</span>
+        </div>
+        <div class="diary-text">${e.text}</div>
+      </div>`;
+    }).join('');
+  });
+}
+
+// =========================================
+// PANEL ADMIN
+// =========================================
+function pinPress(n) {
+  if(pinBuffer.length >= 4) return;
+  pinBuffer += n;
+  const display = document.getElementById('pin-display');
+  display.textContent = '●'.repeat(pinBuffer.length).padEnd(4,'·').split('').join(' ');
+}
+
+function pinClear() {
+  pinBuffer = '';
+  document.getElementById('pin-display').textContent = '· · · ·';
+  document.getElementById('pin-error').style.display='none';
+}
+
+function pinConfirm() {
+  if(pinBuffer === '2803') {
+    panelUnlocked = true;
+    document.getElementById('panel-locked').style.display='none';
+    document.getElementById('panel-unlocked').style.display='block';
+    loadAdminPanel();
+    pinBuffer = '';
+  } else {
+    document.getElementById('pin-error').style.display='block';
+    pinBuffer = '';
+    document.getElementById('pin-display').textContent = '· · · ·';
+    setTimeout(() => document.getElementById('pin-error').style.display='none', 2000);
+  }
+}
+
+async function loadAdminPanel() {
+  const {db, ref, get} = window._fb;
+  const snap = await get(ref(db, 'users'));
+  const usersEl = document.getElementById('users-list');
+  if(!snap.exists()) { usersEl.innerHTML = '<div style="color:var(--text2)">Sin usuarios</div>'; return; }
+  const users = snap.val();
+  usersEl.innerHTML = Object.entries(users).map(([uid, u]) => {
+    const initial = (u.name || u.email || '?')[0].toUpperCase();
+    return `<div class="user-row">
+      <div class="user-avatar">${initial}</div>
+      <div>
+        <div class="user-name">${u.name || 'Sin nombre'}</div>
+        <div class="user-meta">${u.email}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// MESSAGES
+function listenMessages() {
+  const {db, ref, onChildAdded} = window._fb;
+  onChildAdded(ref(db, 'messages'), snap => {
+    const msg = snap.val();
+    if(!msg) return;
+    appendMessage(msg);
+    if(msg.uid !== currentUser?.uid) {
+      unreadMsgs++;
+      document.getElementById('admin-notif').style.display = 'block';
+      showToast(`💬 ${msg.senderName || 'Alguien'}`, msg.text);
+      // Browser notification
+      if(Notification.permission === 'granted') {
+        new Notification('HuertoAscoy · Nuevo mensaje', { body: `${msg.senderName}: ${msg.text}`, icon: 'logo.png' });
+      }
+    }
+  });
+  if(Notification.permission === 'default') Notification.requestPermission();
+}
+
+function appendMessage(msg) {
+  const area = document.getElementById('chat-area');
+  const mine = msg.uid === currentUser?.uid;
+  const d = new Date(msg.timestamp);
+  const el = document.createElement('div');
+  el.innerHTML = `<div class="msg-bubble ${mine ? 'mine' : 'theirs'}">
+    <div class="msg-sender ${mine ? 'mine-s' : 'their-s'}">${msg.senderName || 'Usuario'}</div>
+    ${msg.text}
+    <div class="msg-time">${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</div>
+  </div>`;
+  area.appendChild(el.firstElementChild);
+  area.scrollTop = area.scrollHeight;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chat-msg-input');
+  const text = input.value.trim();
+  if(!text) return;
+  const {db, ref, push} = window._fb;
+  await push(ref(db, 'messages'), {
+    uid: currentUser.uid,
+    senderName: currentUsername,
+    text,
+    timestamp: Date.now()
+  });
+  input.value = '';
+}
+
+document.getElementById('chat-msg-input')?.addEventListener('keydown', e => {
+  if(e.key === 'Enter') sendMessage();
+});
+
+// =========================================
+// NAV
+// =========================================
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('sec-' + name)?.classList.add('active');
+  document.getElementById('nav-' + name)?.classList.add('active');
+
+  const fab = document.getElementById('fab-add');
+  fab.style.display = name === 'plantas' ? 'flex' : 'none';
+
+  if(name === 'panel' && panelUnlocked) {
+    unreadMsgs = 0;
+    document.getElementById('admin-notif').style.display = 'none';
+  }
+  if(name === 'panel' && !panelUnlocked) {
+    pinBuffer = '';
+    document.getElementById('panel-locked').style.display = 'flex';
+    document.getElementById('panel-unlocked').style.display = 'none';
+  }
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+// Click outside to close modal
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target === m) m.classList.remove('open'); });
+});
+
+// =========================================
+// TOAST
+// =========================================
+let toastTimer;
+function showToast(title, msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-msg').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// =========================================
+// PWA / INSTALL
+// =========================================
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  showInstallBanner();
+});
+
+function showInstallBanner() {
+  const wrap = document.getElementById('install-banner-wrap');
+  if(!wrap) return;
+  // Always show install guide
+  wrap.innerHTML = `
+  <div class="install-banner" onclick="installApp()">
+    <span class="install-icon">📱</span>
+    <div class="install-text">
+      <div class="it1">INSTALAR COMO APP</div>
+      <div class="it2">Añadir a pantalla de inicio · Acceso offline</div>
+    </div>
+    <span style="color:var(--teal);font-size:1.2rem">›</span>
+  </div>`;
+}
+
+async function installApp() {
+  if(deferredInstall) {
+    deferredInstall.prompt();
+    const res = await deferredInstall.userChoice;
+    if(res.outcome === 'accepted') showToast('✅ Instalada', 'HuertoAscoy en tu pantalla de inicio');
+    deferredInstall = null;
+    document.getElementById('install-banner-wrap').innerHTML = '';
+  } else {
+    // iOS guide
+    alert('En Safari: toca el botón compartir ⎋ y selecciona "Añadir a pantalla de inicio"');
+  }
+}
+
+// INITIAL
+showSection('dashboard');
+document.getElementById('fab-add').style.display = 'none';
+
+// Smart climate alerts
+setInterval(() => {
+  if(window._weather) window.updateWeatherUI(window._weather);
+}, 600000); // refresh every 10 min
+</script>
+
+</body>
+</html>
